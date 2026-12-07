@@ -90,6 +90,10 @@ F2 화면에서는 통계로 객체별 건수를 먼저 보고, 조건을 고르
 | `10_settings_login.png` | 서버 설정·로그인 |
 | `11_f2_filter_stats.png` | F2 통계 요약 + 객체 칩 |
 | `12_f2_filter_selected.png` | F2 조건 선택 (person·bird, 기간, 2개 이상) → 미리보기 19건 |
-| `13_f2_filtered_list.png` | F2 서버 필터 결과 목록 |
+| `13_f2_filtered_list.png` | F2 서버 필터 결과 목록 (19건) |
+| `14_f2_before_unfiltered.png` | F2 적용 전: 서버 505건 중 최신 100건을 이미지까지 모두 받음 |
+| `21_cloud_f2_filter_stats.png` | 클라우드(`https://jun92.pythonanywhere.com`) F2 통계 화면 |
+| `22_cloud_f2_filter_selected.png` | 클라우드 F2 조건 선택 |
+| `23_cloud_f2_filtered_list.png` | 클라우드 F2 필터 결과 목록 |
 
-01~10 은 로컬 테스트 서버 복사본(`http://10.0.2.2:8001`), 11~13 은 로컬 서버(`http://10.0.2.2:8000`)로 찍었어요.
+01~10 은 로컬 테스트 서버 복사본(`http://10.0.2.2:8001`), 11~14 는 로컬 서버(`http://10.0.2.2:8000`), 21~23 은 클라우드 서버(조회용 계정)로 찍었어요.
