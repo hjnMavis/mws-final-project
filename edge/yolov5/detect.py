@@ -66,6 +66,9 @@ from utils.general import (
 )
 from utils.torch_utils import select_device, smart_inference_mode
 
+import time  # added: Edge System
+from changedetection import ChangeDetection  # added: ch08 Change Detection
+
 
 @smart_inference_mode()
 def run(
@@ -97,6 +100,10 @@ def run(
     half=False,  # use FP16 half-precision inference
     dnn=False,  # use OpenCV DNN for ONNX inference
     vid_stride=1,  # video frame-rate stride
+    cd_mode=None,  # added: 'lecture' (ch08 그대로) | 'stable' (F1)
+    target_class=None,  # added: 1-3 추적할 한 종류의 객체 (예: person, all=전체)
+    no_outbox=False,  # added: F3 끄기 (강의 코드처럼 전송 실패 시 예외)
+    duration=0,  # added: N초 뒤 종료 (측정용, 0=무제한)
 ):
     """Runs YOLOv5 detection inference on various sources like images, videos, directories, streams, etc.
 
@@ -172,6 +179,9 @@ def run(
     model = DetectMultiBackend(weights, device=device, dnn=dnn, data=data, fp16=half)
     stride, names, pt = model.stride, model.names, model.pt
     imgsz = check_img_size(imgsz, s=stride)  # check image size
+    cd = ChangeDetection(names, mode=cd_mode, target_class=target_class,
+                         outbox=False if no_outbox else None, log_dir=save_dir)  # added
+    t_start = time.monotonic()  # added
 
     # Dataloader
     bs = 1  # batch_size
@@ -243,6 +253,9 @@ def run(
             gn = torch.tensor(im0.shape)[[1, 0, 1, 0]]  # normalization gain whwh
             imc = im0.copy() if save_crop else im0  # for save_crop
             annotator = Annotator(im0, line_width=line_thickness, example=str(names))
+            detected = [0 for _ in range(len(names))]  # added: 클래스별 검출 여부(0/1)
+            counts = [0 for _ in range(len(names))]  # added: 클래스별 개수
+            confs = [0.0 for _ in range(len(names))]  # added: 클래스별 최고 신뢰도
             if len(det):
                 # Rescale boxes from img_size to im0 size
                 det[:, :4] = scale_boxes(im.shape[2:], det[:, :4], im0.shape).round()
@@ -255,6 +268,9 @@ def run(
                 # Write results
                 for *xyxy, conf, cls in reversed(det):
                     c = int(cls)  # integer class
+                    detected[c] = 1  # added
+                    counts[c] += 1  # added
+                    confs[c] = max(confs[c], float(conf))  # added
                     label = names[c]
                     confidence = float(conf)
                     confidence_str = f"{confidence:.2f}"
@@ -282,6 +298,10 @@ def run(
 
             # Stream results
             im0 = annotator.result()
+            # added: 동영상은 영상 시각(frame/fps), 웹캠은 실제 경과 시각으로 F1 간격을 잰다
+            fps = vid_cap.get(cv2.CAP_PROP_FPS) if (vid_cap and not webcam) else 0
+            t_media = frame / fps if fps else time.monotonic() - t_start
+            cd.add(names, detected, save_dir, im0, counts=counts, confs=confs, t=t_media, frame=frame)  # added
             if view_img:
                 if platform.system() == "Linux" and p not in windows:
                     windows.append(p)
@@ -311,7 +331,10 @@ def run(
 
         # Print time (inference-only)
         LOGGER.info(f"{s}{'' if len(det) else '(no detections), '}{dt[1].dt * 1e3:.1f}ms")
+        if duration and t_media >= duration:  # added: 측정 시간 도달
+            break
 
+    cd.close(duration=t_media if seen else None)  # added: 게시 건수 요약
     # Print results
     t = tuple(x.t / seen * 1e3 for x in dt)  # speeds per image
     LOGGER.info(f"Speed: %.1fms pre-process, %.1fms inference, %.1fms NMS per image at shape {(1, 3, *imgsz)}" % t)
@@ -402,6 +425,10 @@ def parse_opt():
     parser.add_argument("--half", action="store_true", help="use FP16 half-precision inference")
     parser.add_argument("--dnn", action="store_true", help="use OpenCV DNN for ONNX inference")
     parser.add_argument("--vid-stride", type=int, default=1, help="video frame-rate stride")
+    parser.add_argument("--cd-mode", choices=["lecture", "stable"], default=None, help="added: change detection mode (env EDGE_CD_MODE)")
+    parser.add_argument("--target-class", default=None, help="added: one COCO class to track, or all (env EDGE_TARGET_CLASS)")
+    parser.add_argument("--no-outbox", action="store_true", help="added: disable F3 offline outbox")
+    parser.add_argument("--duration", type=float, default=0, help="added: stop after N seconds (0=forever)")
     opt = parser.parse_args()
     opt.imgsz *= 2 if len(opt.imgsz) == 1 else 1  # expand
     print_args(vars(opt))
