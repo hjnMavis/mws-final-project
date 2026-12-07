@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 서버 주소/토큰 기본값은 local.properties 에서 읽는다 (저장소에는 올라가지 않음).
+//   photoblog.baseUrl=https://jun92.pythonanywhere.com   (로컬: http://10.0.2.2:8000)
+//   photoblog.token=<API 토큰>        (선택, 비워 두면 앱의 설정 화면에서 로그인)
+//   photoblog.authScheme=JWT          (JWT 또는 Token)
+def localProps = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) {
+    localFile.withInputStream { localProps.load(it) }
+}
+def prop = { String key, String fallback ->
+    def v = localProps.getProperty(key) ?: System.getenv(key.replace('.', '_').toUpperCase())
+    return (v ?: fallback).replace('"', '\\"')
+}
+
+android {
+    namespace 'com.example.photoviewer'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.example.photoviewer"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+
+        buildConfigField "String", "DEFAULT_BASE_URL", "\"${prop('photoblog.baseUrl', 'https://jun92.pythonanywhere.com')}\""
+        buildConfigField "String", "DEFAULT_TOKEN", "\"${prop('photoblog.token', '')}\""
+        buildConfigField "String", "DEFAULT_AUTH_SCHEME", "\"${prop('photoblog.authScheme', 'JWT')}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.1.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.activity:activity:1.9.3'
+}

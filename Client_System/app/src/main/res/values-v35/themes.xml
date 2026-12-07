@@ -1,0 +1,11 @@
+<resources>
+    <!-- targetSdk 35 의 edge-to-edge 강제를 끄고 기존(액션바 아래) 레이아웃을 유지한다 -->
+    <style name="Theme.PhotoViewer" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+        <item name="colorPrimary">#3949AB</item>
+        <item name="colorPrimaryVariant">#283593</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#00897B</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

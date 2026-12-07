@@ -1,0 +1,22 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Local, machine-specific config (SDK path, server URL, API token) - never commit
+local.properties
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
