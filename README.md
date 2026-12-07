@@ -10,6 +10,7 @@ Photo Blog 서버(Django REST API)의 게시물·이미지를 동기화해서 �
 | 메인 (시작·동기화) | `MainActivity`, `CloadImage`, `ImageAdapter` | [동기화] → 목록 API 호출 → 이미지 다운로드 → RecyclerView |
 | 새 게시물 작성 | `UploadActivity`, `PutPost` | 제목·내용·게시 여부 입력, 갤러리 선택 또는 카메라 촬영 → multipart POST |
 | 게시물 상세 | `PostDetailActivity` | 원본 이미지 다시 받기 + 작성자·작성일·검출 정보 |
+| 검출 객체별 필터·통계 (F2) | `FilterActivity`, `StatsView`, `ImageFilter`, `ImageStats` | `/api/images/stats/` 요약(전체·오늘·객체별), 객체 칩·기간·최소 개수 → `/api/images/?label=...` 서버 필터 |
 | 서버 설정 | `SettingsActivity`, `ApiConfig` | 서버 주소, 로그인(토큰 발급), 인증 방식, API 경로 |
 | (API 계층) | `ApiClient`, `Post` | 목록·이미지·업로드·토큰 발급 HTTP 호출 |
 
@@ -18,7 +19,8 @@ Photo Blog 서버(Django REST API)의 게시물·이미지를 동기화해서 �
 | 메서드 | 경로 (설정에서 변경 가능) | 용도 | 인증 |
 |---|---|---|---|
 | GET | `/api_root/Post/` | ch05 목록 (JSON 배열) | 선택 |
-| GET | `/api/images/` | FinalTerm 신규 목록 (`{count,next,results}`, `next` 를 끝까지 따라감) | 필요 |
+| GET | `/api/images/` | FinalTerm 신규 목록 (기본값). `page_size=20`, 최대 5쪽(100건). 필터 `label`, `date_from`, `date_to`, `min_count` | 필요 |
+| GET | `/api/images/stats/` | F2 통계 `{total, latest_id, by_label[], by_day[]}`, 목록과 같은 필터 | 필요 |
 | GET | `/api/images/<id>/image/` | 상세 화면 이미지 획득 (`image_file_url`) | 필요 |
 | POST | `/api_root/Post/` | 업로드: `title`, `text`, `created_date`, `published_date`(선택), `image` | 필요 |
 | POST | `/api-token-auth/` | `username`/`password` → `{"token": ...}` | 불필요 |
@@ -30,12 +32,15 @@ Photo Blog 서버(Django REST API)의 게시물·이미지를 동기화해서 �
 
 토큰은 코드에 넣지 않아요. 두 가지 방법 중 하나를 써요.
 
+기본값은 `https://jun92.pythonanywhere.com` + `JWT` + `/api/images/` 예요. 처음 실행하면 로그인부터 해야 목록이 보여요.
+
 1. **앱에서 설정 (권장)**: 메인 화면 오른쪽 위 렌치 아이콘 → 서버 주소 선택(`로컬 (에뮬레이터)` = `http://10.0.2.2:8000`, `PythonAnywhere` = `https://jun92.pythonanywhere.com`) → 아이디/비밀번호로 **로그인** → **저장**. 목록 API 는 `ch05 목록 API` / `신규 이미지 API` 버튼으로 바꿔요.
 2. **빌드 기본값**: 저장소에 올라가지 않는 `local.properties` 에 적어요.
 
 ```properties
 sdk.dir=/path/to/android-sdk
-photoblog.baseUrl=http://10.0.2.2:8000
+photoblog.baseUrl=https://jun92.pythonanywhere.com
+# 로컬 서버: photoblog.baseUrl=http://10.0.2.2:8000
 photoblog.authScheme=JWT
 # photoblog.token=...   (선택, 로컬 테스트용. 커밋 금지)
 ```
@@ -52,7 +57,17 @@ adb shell am start -n com.example.photoviewer/.MainActivity
 
 요구 환경: JDK 17 이상, compileSdk 35, minSdk 26. AGP 8.7.3 + Gradle 8.11.1 (wrapper 포함).
 
-## 편의 기능
+## FinalTerm 자유 기능 F2 (Client 부분): 검출 객체별 필터·통계
+
+게시물이 수백 건 쌓이면 원하는 객체(예: person)를 찾으려고 목록 전체와 이미지를 다 받아야 했어요.
+F2 화면에서는 통계로 객체별 건수를 먼저 보고, 조건을 고르면 서버가 거른 목록만 받아요.
+
+- 새로 작성한 파일: `FilterActivity.java`, `StatsView.java`, `ImageFilter.java`, `ImageStats.java`, `res/layout/activity_filter.xml`, `res/drawable/bg_filter_bar.xml`
+- 바꾼 파일: `MainActivity.java` (필터 메뉴·필터 막대, 필터 쿼리로 목록 요청), `ApiClient.java` (`fetchStats`, `fetchPosts(filterQuery)`), `ApiConfig.java` (`statsUrl`, `isNewApi`)
+- 조건을 바꿀 때마다 같은 조건의 `stats` 를 불러 "조건에 맞는 게시물 N건" 을 미리 보여 줘요.
+- 한계: 필터는 신규 API(`/api/images/`)에서만 동작해요. 사람이 웹에서 쓴 글은 label 이 비어 객체 필터에 걸리지 않아요.
+
+## 공통평가 01 편의 기능
 
 1. 로그인으로 토큰 발급 (`/api-token-auth/`) — 토큰을 코드에 넣지 않음
 2. 서버 주소·인증 방식·API 경로 설정 (로컬 ↔ PythonAnywhere 전환)
@@ -73,5 +88,8 @@ adb shell am start -n com.example.photoviewer/.MainActivity
 | `07_search_filter.png` | 검색 |
 | `08_upload_camera_compose.png`, `09_upload_camera_done.png` | 카메라 촬영 업로드 |
 | `10_settings_login.png` | 서버 설정·로그인 |
+| `11_f2_filter_stats.png` | F2 통계 요약 + 객체 칩 |
+| `12_f2_filter_selected.png` | F2 조건 선택 (person·bird, 기간, 2개 이상) → 미리보기 19건 |
+| `13_f2_filtered_list.png` | F2 서버 필터 결과 목록 |
 
-스크린샷은 로컬 테스트 서버(`http://10.0.2.2:8001`, 테스트 계정)로 찍었어요. 제출용은 실제 서버로 다시 찍어야 해요.
+01~10 은 로컬 테스트 서버 복사본(`http://10.0.2.2:8001`), 11~13 은 로컬 서버(`http://10.0.2.2:8000`)로 찍었어요.
