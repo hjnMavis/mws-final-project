@@ -16,6 +16,11 @@
         <a href="{% url 'post_new' %}" class="top-menu">
             <span class="glyphicon glyphicon-plus"></span>
         </a>
+        <form method="post" action="{% url 'logout' %}" class="top-menu" style="display:inline">
+            {% csrf_token %}<button type="submit" class="btn btn-link">{{ user.username }} · Logout</button>
+        </form>
+        {% else %}
+        <a href="{% url 'login' %}" class="top-menu">Login</a>
         {% endif %}
         <h1><a href="/">Photo blog</a></h1>
     </div>

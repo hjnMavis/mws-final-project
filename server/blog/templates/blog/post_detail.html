@@ -13,7 +13,8 @@
     </a>
     {% endif %}
     <h1>{{ post.title }}</h1>
-    <p>{{ post.text|linebreaksbr }}</p>
+    {% if post.label %}<p><span class="label label-info">{{ post.label }}</span> × {{ post.count }}{% if post.source %} · {{ post.source }}{% endif %}</p>{% endif %}
+        <p>{{ post.text|linebreaksbr }}</p>
     <!-- blog image -->
     <img src="{{ post.image.url }}" class="rounded blog-image-list" alt="{{ post.title }}">
 </div>
