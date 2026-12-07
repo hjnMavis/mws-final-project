@@ -1,0 +1,6 @@
+# Python 3.10 ~ 3.13 (PythonAnywhere 호환)
+asgiref==3.12.1
+Django==5.2.20
+djangorestframework==3.18.3
+pillow==12.3.0
+sqlparse==0.6.1
