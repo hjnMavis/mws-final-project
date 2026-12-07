@@ -1,0 +1,10 @@
+[run]
+source = blog, mysite
+omit =
+    */migrations/*
+    */tests.py
+    mysite/asgi.py
+    mysite/wsgi.py
+
+[report]
+show_missing = True
