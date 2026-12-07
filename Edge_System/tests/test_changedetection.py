@@ -1,6 +1,6 @@
 """Edge ChangeDetection 단위 테스트 (서버·카메라 없이 프레임 시퀀스로 검증).
 
-    cd edge && .venv/bin/python -m unittest discover -s tests -v
+    cd Edge_System && .venv/bin/python -m unittest discover -s tests -v
 """
 import os
 import sys

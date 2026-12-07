@@ -7,8 +7,8 @@ API 규격, 자유 기능 F1~F3 과 측정값, 과제 항목별 구현 위치는
 
 | 폴더 | 내용 |
 |---|---|
-| `server/` | Service System — Django 5.2 + DRF 포토 블로그, REST API |
-| `edge/` | Edge System — YOLOv5 + Change Detection (`edge/yolov5/changedetection.py`) |
+| `Service_System/` | Service System — Django 5.2 + DRF 포토 블로그, REST API |
+| `Edge_System/` | Edge System — YOLOv5 + Change Detection (`Edge_System/yolov5/changedetection.py`) |
 
 <br>
 
@@ -18,7 +18,7 @@ Python 3.10~3.13. 아래는 `uv` 기준이며 `python -m venv` + `pip` 로도 �
 
 ```bash
 # Service
-cd server
+cd Service_System
 uv venv .venv && VIRTUAL_ENV=.venv uv pip install -r requirements-dev.txt
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py createsuperuser
@@ -27,7 +27,7 @@ uv venv .venv && VIRTUAL_ENV=.venv uv pip install -r requirements-dev.txt
 .venv/bin/python manage.py test blog
 
 # Edge
-cd edge
+cd Edge_System
 uv venv .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests
 cd yolov5

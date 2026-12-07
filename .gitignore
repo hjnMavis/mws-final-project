@@ -233,11 +233,23 @@ __marimo__/
 # ---- system workspace ----
 .venv/
 *.pt
-edge/yolov5/runs/
-edge/runs/
-edge/outbox/
-server/media/blog_image/20*/
-server/htmlcov/
-server/.coverage
+Edge_System/yolov5/runs/
+Edge_System/runs/
+Edge_System/outbox/
+Service_System/media/blog_image/20*/
+Service_System/htmlcov/
+Service_System/.coverage
 .env
 outbox/
+# 자격증명·토큰 (값은 저장소에 두지 않음)
+.local-credentials*
+.pa-*
+*credentials*
+*.token
+# 모델 가중치
+*.pt
+*.onnx
+# 업로드 미디어 (폴더 이동 후에도 적용)
+**/media/intruder_image/
+**/media/images/20*/
+**/media/blog_image/20*/

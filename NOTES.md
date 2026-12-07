@@ -16,7 +16,7 @@ FinalTerm 보고서는 "본인이 만든 입력(웹캠)"을 요구하므로, 보
 ## 1. 구조
 
 ```
-[Edge: edge/yolov5]                         [Service: server/ (Django)]                 [Client: Android]
+[Edge: Edge_System/yolov5]                  [Service: Service_System/ (Django)]         [Client: Android]
  웹캠(0) / 동영상 파일                        PORT 8000 (로컬) / 443 (PythonAnywhere)
  detect.py ─ YOLOv5s(COCO 80) ─┐
  changedetection.py            │  HTTP POST multipart  ┌─ /api_root/Post/  (ch05·ch08 호환)
@@ -26,11 +26,11 @@ FinalTerm 보고서는 "본인이 만든 입력(웹캠)"을 요구하므로, 보
                                └ outbox/*.json (실패분)  └─ SQLite + media/blog_image/
 ```
 
-| 폴더 | 최종 저장소 이름 | 내용 |
+| 폴더 | 다른 과제 제출 시 이름 | 내용 |
 |---|---|---|
-| `server/` | `PhotoBlogServer/`(공통01·02), `Service_System/`(FinalTerm) | Django 5.2 + DRF |
-| `edge/yolov5/` | `YOLOv5/`(공통02), `Edge_System/yolov5/`(FinalTerm) | ultralytics/yolov5 @2e701cb + `changedetection.py` + `detect.py` 수정 |
-| `edge/tests/` | Edge 폴더 안 | ChangeDetection 단위 테스트 |
+| `Service_System/` | `PhotoBlogServer/`(공통01·02) | Django 5.2 + DRF |
+| `Edge_System/yolov5/` | `YOLOv5/`(공통02) | ultralytics/yolov5 @2e701cb + `changedetection.py` + `detect.py` 수정 |
+| `Edge_System/tests/` | Edge 폴더 안 | ChangeDetection 단위 테스트 |
 | `client/` | 다른 에이전트 작업(이 저장소에 커밋하지 않음) | Android |
 
 커밋 순서: lab03 복사 → yolov5 원본(수정 없음) → Service 기능별 → Edge 기본 → F1 → F3 → 테스트. 외부 원본 코드 커밋이 분리되어 있습니다.
@@ -39,7 +39,7 @@ FinalTerm 보고서는 "본인이 만든 입력(웹캠)"을 요구하므로, 보
 
 ## 2. API
 
-인증: `Authorization: Token <key>` 와 `Authorization: JWT <key>` 둘 다 받습니다 (`server/blog/authentication.py`). 브라우저에서는 `/accounts/login/` 또는 `/admin/` 로그인 세션으로도 됩니다.
+인증: `Authorization: Token <key>` 와 `Authorization: JWT <key>` 둘 다 받습니다 (`Service_System/blog/authentication.py`). 브라우저에서는 `/accounts/login/` 또는 `/admin/` 로그인 세션으로도 됩니다.
 
 | 메서드 | 경로 | 인증 | 파라미터 | 응답 |
 |---|---|---|---|---|
@@ -106,7 +106,7 @@ Image (`/api/images/`): `id, author(사용자 이름), title, text, created_date
 Service:
 
 ```bash
-cd server
+cd Service_System
 uv venv --python 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements-dev.txt   # 또는 python -m venv + pip
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py createsuperuser
@@ -121,7 +121,7 @@ API_HOST=http://127.0.0.1:8000 API_USER=<user> API_PASSWORD=<pw> .venv/bin/pytho
 Edge (Apple Silicon 은 `--device mps`, 그 외 `--device cpu`):
 
 ```bash
-cd edge
+cd Edge_System
 uv venv --python 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests -v                       # 13 tests OK
 cd yolov5
@@ -168,7 +168,7 @@ Client 쪽에 별도의 새 문제(예: 새 게시물 알림)를 F 로 내고 �
 | F1 적용 (`stable`, person) | **4건** (이벤트 21건 중 17건 간격 억제) | 3.0 |
 
   화면 4분할 잘라 낸 영상(사람이 드나듦)에서 `lecture` person → `stable` person: 11 → 4, 6 → 5, 8 → 4, 1 → 3건.
-- **정상·예외 사례** (`edge/tests/test_changedetection.py`): 1프레임 깜빡임 20프레임 → lecture 10건, stable 1건 / 2프레임 오검출(임계 미만) → 0건 / 4초 떠났다 다시 옴 → 2건 / 쿨다운 중 인원 증가 → 억제 후 쿨다운 뒤 게시.
+- **정상·예외 사례** (`Edge_System/tests/test_changedetection.py`): 1프레임 깜빡임 20프레임 → lecture 10건, stable 1건 / 2프레임 오검출(임계 미만) → 0건 / 4초 떠났다 다시 옴 → 2건 / 쿨다운 중 인원 증가 → 억제 후 쿨다운 뒤 게시.
 - **한계**: 같은 종류를 하나로 보므로 한 사람이 나가고 다른 사람이 3초 안에 들어오면 한 방문으로 묶인다. 쿨다운 10초 안의 두 번째 사건은 게시되지 않는다(로그에는 남음).
 
 ### F2 객체별 검색·통계
@@ -197,7 +197,7 @@ Client 쪽에 별도의 새 문제(예: 새 게시물 알림)를 F 로 내고 �
 
 ## 6. 과제 항목 → 구현 위치
 
-경로는 이 작업 폴더 기준입니다. 최종 저장소에서는 `server/` → `PhotoBlogServer/` 또는 `Service_System/`, `edge/yolov5/` → `YOLOv5/` 또는 `Edge_System/yolov5/` 로 바꿔 적습니다.
+경로는 이 저장소(FinalTerm 제출 형식) 기준입니다. 공통01·02 제출본에서는 `Service_System/` → `PhotoBlogServer/`, `Edge_System/yolov5/` → `YOLOv5/` 로 바꿔 적습니다.
 
 ### 공통평가 01
 
@@ -205,11 +205,11 @@ Client 쪽에 별도의 새 문제(예: 새 게시물 알림)를 F 로 내고 �
 |---|---|---|
 | 1 | 폴더 구조 | 최종 저장소 루트 (오케스트레이터 조립) |
 | 2 | GitHub push | 오케스트레이터 |
-| 3 | 포토 블로그 API (POST) | `server/blog/views.py` `blogImage`, `serializers.py` `PostSerializer`, 웹 작성 `views.post_new` |
+| 3 | 포토 블로그 API (POST) | `Service_System/blog/views.py` `blogImage`, `serializers.py` `PostSerializer`, 웹 작성 `views.post_new` |
 | 4 | API 검증(2/3) telnet | `GET /api_root/Post/` (`Authorization: Token ...` 도 받음 — `authentication.py`) |
 | 5 | API 검증(3/3) codebeautify | 같은 응답 JSON 배열 |
-| 6 | API 자동 테스트 + 커버리지 | `server/blog/tests.py` (41개), `server/tools/api_test_engine.py` (실서버 8개), `.coveragerc` → `htmlcov/index.html` (98%) |
-| 7 | Socket Server 요청 메시지 | `server/tools/socket_server.py` → `request.txt` |
+| 6 | API 자동 테스트 + 커버리지 | `Service_System/blog/tests.py` (41개), `Service_System/tools/api_test_engine.py` (실서버 8개), `.coveragerc` → `htmlcov/index.html` (98%) |
+| 7 | Socket Server 요청 메시지 | `Service_System/tools/socket_server.py` → `request.txt` |
 | 8~10 | Server/Client 연동 | Service 로컬 실행 + Android |
 | 11 | Upload (Post 에 따른 UI) | 서버는 `POST /api_root/Post/` multipart 를 받음 (Android 담당) |
 | 12~13 | PythonAnywhere | `settings.py` ALLOWED_HOSTS·CSRF_TRUSTED_ORIGINS·STATIC_ROOT·MEDIA_ROOT·환경변수 |
@@ -219,8 +219,8 @@ Client 쪽에 별도의 새 문제(예: 새 게시물 알림)를 F 로 내고 �
 
 | ID | 항목 | 구현·증빙 위치 |
 |---|---|---|
-| 3 | YOLOv5 설치·실행 | `edge/yolov5` 원본 커밋 `외부 원본 코드` + `python detect.py --source 0` (수정 전 커밋 체크아웃으로 실행) |
-| 4 | 검출기 코드 수정 | `edge/yolov5/changedetection.py` `ChangeDetection.__init__/add/send`, `detect.py` `# added` 줄 (69~70, 183~184, 256~258, 271~273, 301~304, 334~337, 428~431) |
+| 3 | YOLOv5 설치·실행 | `Edge_System/yolov5` 원본 커밋 `외부 원본 코드` + `python detect.py --source 0` (수정 전 커밋 체크아웃으로 실행) |
+| 4 | 검출기 코드 수정 | `Edge_System/yolov5/changedetection.py` `ChangeDetection.__init__/add/send`, `detect.py` `# added` 줄 (69~70, 183~184, 256~258, 271~273, 301~304, 334~337, 428~431) |
 | 5 | 블로그 등록 결과 (api_root) | `http://127.0.0.1:8000/api_root/Post/` |
 | 6 | 블로그 등록 결과 (목록·이미지) | `http://127.0.0.1:8000/` |
 | 7 | 모바일 화면 | Android |
@@ -231,15 +231,15 @@ Client 쪽에 별도의 새 문제(예: 새 게시물 알림)를 F 로 내고 �
 
 | 행 | 구현 | 위치 |
 |---|---|---|
-| 1-1 YOLOv5 pretrained | O | `edge/yolov5/detect.py` `run()` (`--weights yolov5s.pt`) |
+| 1-1 YOLOv5 pretrained | O | `Edge_System/yolov5/detect.py` `run()` (`--weights yolov5s.pt`) |
 | 1-2 COCO 80 클래스 | O | `detect.py` `names = model.names`, `--target-class all` 로 80개 전체 |
 | 1-3 한 종류 객체 Change Detection | O | `changedetection.py` `ChangeDetection.__init__` (target_idx), `_add_lecture()` |
 | 1-4 게시 REST API 사용 | O | `changedetection.py` `send()`, `_post()` (`POST /api_root/Post/`, `JWT` 토큰) |
 | 1-5 자유 기능 | F1, F3 (F2 일부) | `_add_stable()`, `flush_outbox()` |
-| 2-1 보안키 로그인 | O | `server/blog/authentication.py` `JWTKeywordTokenAuthentication`, `mysite/urls.py` `/api-token-auth/`, `/accounts/login/` |
-| 2-2 Image Blog·관리 | O | `server/blog/views.py` `post_list/post_detail/post_new/post_edit`, `admin.py` `PostAdmin` |
+| 2-1 보안키 로그인 | O | `Service_System/blog/authentication.py` `JWTKeywordTokenAuthentication`, `mysite/urls.py` `/api-token-auth/`, `/accounts/login/` |
+| 2-2 Image Blog·관리 | O | `Service_System/blog/views.py` `post_list/post_detail/post_new/post_edit`, `admin.py` `PostAdmin` |
 | 2-3 게시 REST API 제공 | O | `views.py` `blogImage`, `serializers.py` `PostSerializer` |
-| 2-4 이미지 목록·획득 API | O | `server/blog/api.py` `ImageViewSet` (`list`, `retrieve`, `image()`), `ImagePagination` |
+| 2-4 이미지 목록·획득 API | O | `Service_System/blog/api.py` `ImageViewSet` (`list`, `retrieve`, `image()`), `ImagePagination` |
 | 2-5 자유 기능 | F2 | `api.py` `filter_posts()`, `ImageViewSet.stats()` |
 | 3-1~3-4 | Android | Client 에이전트 |
 
