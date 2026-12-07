@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 import requests
 
 HOST = os.environ.get('API_HOST', 'http://127.0.0.1:8000').rstrip('/')
-TAG = os.environ.get('STUDENT_TAG', '0000')
+TAG = os.environ.get('STUDENT_TAG', '4091')
 TIMEOUT = 10
 
 

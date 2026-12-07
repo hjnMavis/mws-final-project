@@ -115,7 +115,7 @@ class BlogPageTests(TestCase):
 import datetime
 import os
 
-STUDENT_TAG = os.environ.get('STUDENT_TAG', '0000')  # 학번 뒤 4자리 (테스트 데이터 제목 표시용)
+STUDENT_TAG = os.environ.get('STUDENT_TAG', '4091')  # 학번 뒤 4자리 (테스트 데이터 제목 표시용)
 
 
 def make_post(user, title, label='', count=0, days_ago=0, **kw):
