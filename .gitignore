@@ -253,3 +253,4 @@ outbox/
 **/media/intruder_image/
 **/media/images/20*/
 **/media/blog_image/20*/
+.gstack/
