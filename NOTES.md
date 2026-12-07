@@ -31,7 +31,7 @@ FinalTerm 보고서는 "본인이 만든 입력(웹캠)"을 요구하므로, 보
 | `Service_System/` | `PhotoBlogServer/`(공통01·02) | Django 5.2 + DRF |
 | `Edge_System/yolov5/` | `YOLOv5/`(공통02) | ultralytics/yolov5 @2e701cb + `changedetection.py` + `detect.py` 수정 |
 | `Edge_System/tests/` | Edge 폴더 안 | ChangeDetection 단위 테스트 |
-| `client/` | 다른 에이전트 작업(이 저장소에 커밋하지 않음) | Android |
+| `Client_System/` | (FinalTerm 만) | Android PhotoViewer (Java), git subtree 로 이력째 병합 |
 
 커밋 순서: lab03 복사 → yolov5 원본(수정 없음) → Service 기능별 → Edge 기본 → F1 → F3 → 테스트. 외부 원본 코드 커밋이 분리되어 있습니다.
 
@@ -241,7 +241,7 @@ Client 쪽에 별도의 새 문제(예: 새 게시물 알림)를 F 로 내고 �
 | 2-3 게시 REST API 제공 | O | `views.py` `blogImage`, `serializers.py` `PostSerializer` |
 | 2-4 이미지 목록·획득 API | O | `Service_System/blog/api.py` `ImageViewSet` (`list`, `retrieve`, `image()`), `ImagePagination` |
 | 2-5 자유 기능 | F2 | `api.py` `filter_posts()`, `ImageViewSet.stats()` |
-| 3-1~3-4 | Android | Client 에이전트 |
+| 3-1~3-4 | O | `Client_System/app/src/main/java/com/example/photoviewer/` (`MainActivity`, `ApiClient`, `FilterActivity`) |
 
 <br>
 

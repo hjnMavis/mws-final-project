@@ -1,0 +1,14 @@
+서비스 URL : https://jun92.pythonanywhere.com
+소스코드 git 주소 : https://github.com/hjnMavis/mws-final-project
+
+조회용 계정 (readonly 그룹: 조회만 가능, 게시·수정·삭제는 403)
+  아이디   : viewer
+  비밀번호 : hBrtt8DrFPF0LEZazk1OZ5jZ
+  웹 로그인 : https://jun92.pythonanywhere.com/accounts/login/
+  API 토큰 발급 : POST https://jun92.pythonanywhere.com/api-token-auth/ (username, password)
+
+주요 주소
+  블로그 목록        : https://jun92.pythonanywhere.com/
+  게시 API (ch05·ch08) : https://jun92.pythonanywhere.com/api_root/Post/
+  이미지 목록 API    : https://jun92.pythonanywhere.com/api/images/?label=person
+  이미지 통계 API    : https://jun92.pythonanywhere.com/api/images/stats/
