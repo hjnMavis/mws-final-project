@@ -3,4 +3,5 @@
     <string name="title_upload">새 게시물 작성</string>
     <string name="title_detail">게시물 상세</string>
     <string name="title_settings">서버 설정</string>
+    <string name="title_filter">검출 객체별 필터·통계</string>
 </resources>

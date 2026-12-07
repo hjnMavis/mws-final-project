@@ -28,7 +28,8 @@ import java.util.Map;
  */
 public class ApiClient {
     private static final int TIMEOUT_MS = 10000;
-    private static final int MAX_PAGES = 20;
+    private static final int MAX_PAGES = 5;
+    private static final int PAGE_SIZE = 20;
     private final ApiConfig config;
 
     public ApiClient(ApiConfig config) {
@@ -49,8 +50,24 @@ public class ApiClient {
      * 신규 API(/api/images/)는 {"count", "next", "results"} 페이지를 next 가 없을 때까지 따라간다.
      */
     public List<Post> fetchPosts() throws IOException, JSONException {
+        return fetchPosts("");
+    }
+
+    /** 서버 전체 건수 (페이지 응답의 count). 배열 응답이면 받은 개수 */
+    public int lastTotalCount = 0;
+
+    /**
+     * F2: 필터 쿼리(label, date_from, date_to, min_count)를 붙여 서버에서 거른 목록만 받는다.
+     * 신규 API 는 page_size=20 으로 최대 MAX_PAGES 쪽까지만 받는다.
+     */
+    public List<Post> fetchPosts(String filterQuery) throws IOException, JSONException {
         List<Post> posts = new ArrayList<>();
         String url = config.listUrl();
+        if (config.isNewApi()) {
+            url = ImageFilter.appendQuery(url, "page_size=" + PAGE_SIZE);
+            url = ImageFilter.appendQuery(url, filterQuery);
+        }
+        lastTotalCount = -1;
         int pages = 0;
         while (url != null && pages < MAX_PAGES) {
             pages++;
@@ -71,6 +88,7 @@ public class ApiClient {
                 JSONObject obj = new JSONObject(trimmed);
                 aryJson = obj.optJSONArray("results");
                 if (aryJson == null) aryJson = new JSONArray();
+                if (lastTotalCount < 0) lastTotalCount = obj.optInt("count", -1);
                 if (!obj.isNull("next")) url = config.resolve(obj.optString("next", ""));
                 if (url != null && url.isEmpty()) url = null;
             }
@@ -78,7 +96,22 @@ public class ApiClient {
                 posts.add(Post.fromJson(aryJson.getJSONObject(i), config));
             }
         }
+        if (lastTotalCount < 0) lastTotalCount = posts.size();
         return posts;
+    }
+
+    // ---------------------------------------------------------------- 통계 (F2)
+    /** GET /api/images/stats/?{filterQuery} */
+    public ImageStats fetchStats(String filterQuery) throws IOException, JSONException {
+        HttpURLConnection conn = open(ImageFilter.appendQuery(config.statsUrl(), filterQuery), "GET");
+        conn.setRequestProperty("Accept", "application/json");
+        int code = conn.getResponseCode();
+        String body = readBody(conn, code);
+        conn.disconnect();
+        if (code != HttpURLConnection.HTTP_OK) {
+            throw new ApiException(code, "HTTP " + code + " " + shorten(body));
+        }
+        return ImageStats.fromJson(new JSONObject(body));
     }
 
     // ---------------------------------------------------------------- 이미지

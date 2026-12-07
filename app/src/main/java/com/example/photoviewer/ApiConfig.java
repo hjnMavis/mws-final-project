@@ -12,12 +12,13 @@ public class ApiConfig {
     public static final String LOCAL_URL = "http://10.0.2.2:8000";
     public static final String CLOUD_URL = "https://jun92.pythonanywhere.com";
 
-    // 강의 자료 ch05 의 REST API 경로 (서버 API 가 바뀌면 설정 화면에서 수정 가능)
-    public static final String DEFAULT_LIST_PATH = "/api_root/Post/";
+    // 강의 자료 ch05 의 목록 API (설정 화면의 "ch05 목록 API" 버튼)
+    public static final String CH05_LIST_PATH = "/api_root/Post/";
     public static final String DEFAULT_CREATE_PATH = "/api_root/Post/";
     public static final String DEFAULT_TOKEN_PATH = "/api-token-auth/";
-    // FinalTerm 신규 이미지 목록·획득 API (페이지네이션, 인증 필요)
+    // FinalTerm 신규 이미지 목록·획득 API (페이지네이션·필터, 인증 필요) - 기본값
     public static final String NEW_LIST_PATH = "/api/images/";
+    public static final String DEFAULT_LIST_PATH = CH05_LIST_PATH;
 
     private static final String PREFS = "photoblog_config";
     private static final String K_BASE_URL = "base_url";
@@ -59,6 +60,15 @@ public class ApiConfig {
     public void setLastSeenId(int id) { prefs.edit().putInt(K_LAST_SEEN + "@" + getBaseUrl(), id).apply(); }
 
     public String listUrl() { return getBaseUrl() + ensureSlash(getListPath()); }
+    /** 목록 API 가 신규 이미지 API(/api/images/ 형식, 필터·통계 지원)인지 */
+    public boolean isNewApi() { return getListPath().contains("/api/images"); }
+
+    /** F2 통계 API: {목록 경로}stats/ -> /api/images/stats/ */
+    public String statsUrl() {
+        String list = listUrl();
+        return list + (list.endsWith("/") ? "" : "/") + "stats/";
+    }
+
     public String createUrl() { return getBaseUrl() + ensureSlash(getCreatePath()); }
     public String tokenUrl() { return getBaseUrl() + ensureSlash(getTokenPath()); }
 

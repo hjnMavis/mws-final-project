@@ -38,6 +38,15 @@ public class MainActivity extends AppCompatActivity {
     CloadImage taskDownload;
 
     // 게시물 작성 화면에서 업로드가 끝나면 목록을 다시 동기화한다
+    // F2: 필터·통계 화면에서 조건을 적용하면 서버에서 거른 목록을 다시 받는다
+    private final ActivityResultLauncher<Intent> filterLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    updateFilterBar();
+                    startDownload();
+                }
+            });
+
     private final ActivityResultLauncher<Intent> uploadLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == RESULT_OK) {
@@ -57,6 +66,7 @@ public class MainActivity extends AppCompatActivity {
         swipeRefresh = findViewById(R.id.swipeRefresh);
         swipeRefresh.setOnRefreshListener(this::startDownload); // 당겨서 새로고침
 
+        findViewById(R.id.textFilter).setOnClickListener(v -> openFilter());
         updateServerInfo();
     }
 
@@ -64,6 +74,23 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateServerInfo();
+        updateFilterBar();
+    }
+
+    /** F2: 적용 중인 필터 조건을 목록 위에 표시 (누르면 필터 화면) */
+    private void updateFilterBar() {
+        TextView bar = findViewById(R.id.textFilter);
+        ImageFilter f = ImageFilter.load(this);
+        if (f.isEmpty() || !config.isNewApi()) {
+            bar.setVisibility(View.GONE);
+        } else {
+            bar.setText("필터: " + f.describe() + "  ›");
+            bar.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void openFilter() {
+        filterLauncher.launch(new Intent(this, FilterActivity.class));
     }
 
     private void updateServerInfo() {
@@ -118,6 +145,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_filter) {
+            openFilter();
+            return true;
+        }
         if (item.getItemId() == R.id.action_settings) {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;
@@ -163,6 +194,7 @@ public class MainActivity extends AppCompatActivity {
     private class CloadImage extends AsyncTask<String, Integer, List<Post>> {
         private String error;
         private int newCount = 0;
+        private int serverTotal = 0;
 
         @Override
         protected void onPreExecute() {
@@ -175,7 +207,11 @@ public class MainActivity extends AppCompatActivity {
             List<Post> postList = new ArrayList<>();
             ApiClient api = new ApiClient(config);
             try {
-                postList = api.fetchPosts(); // GET /api_root/Post/ -> JSON Array
+                // ch05: GET /api_root/Post/ -> JSON Array
+                // Final: GET /api/images/?page_size=20&label=...&date_from=...&min_count=... (F2, 서버에서 필터)
+                String filterQuery = config.isNewApi() ? ImageFilter.load(MainActivity.this).toQuery() : "";
+                postList = api.fetchPosts(filterQuery);
+                serverTotal = api.lastTotalCount;
                 // 최신 게시물이 위로 오도록 정렬
                 Collections.sort(postList, (a, b) -> b.sortKey().compareTo(a.sortKey()));
                 // 마지막 동기화 이후 올라온 게시물에 NEW 표시 (id 가 있는 API 에서만)
@@ -205,7 +241,8 @@ public class MainActivity extends AppCompatActivity {
                 }
             } catch (ApiClient.ApiException e) {
                 error = e.code == 401 || e.code == 403
-                        ? "인증 실패 (" + e.code + "): 설정에서 토큰을 확인하세요"
+                        ? (config.hasToken() ? "인증 실패 (" + e.code + "): 설정에서 토큰을 확인하세요"
+                                             : "로그인이 필요합니다: 오른쪽 위 설정에서 로그인하세요")
                         : "서버 오류: " + e.getMessage();
             } catch (Exception e) {
                 e.printStackTrace();
@@ -230,9 +267,13 @@ public class MainActivity extends AppCompatActivity {
             adapter.setOnItemClickListener(MainActivity.this::openDetail);
             recyclerView.setAdapter(adapter);
             if (posts.isEmpty()) {
-                textView.setText("불러올 이미지가 없습니다.");
+                textView.setText(ImageFilter.load(MainActivity.this).isEmpty() || !config.isNewApi()
+                        ? "불러올 이미지가 없습니다." : "필터 조건에 맞는 이미지가 없습니다.");
             } else {
                 applyFilter(currentQuery);
+                if (serverTotal > posts.size()) {
+                    textView.append("  ·  서버 " + serverTotal + "건 중 최신 " + posts.size() + "건");
+                }
                 if (newCount > 0) {
                     textView.append("  ·  새 게시물 " + newCount + "건");
                 }
