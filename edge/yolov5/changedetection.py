@@ -5,9 +5,11 @@ ch08 강의 자료의 ChangeDetection(add, send)을 기반으로 한다.
 - 강의 그대로(mode='lecture') : 클래스별로 이전 프레임 0 -> 현재 프레임 1 이 되면 즉시 게시
 - 1-3 (기본)  : target_class 로 한 종류의 객체만 추적, 같은 클래스의 여러 개체는 같은 객체로 본다
 - F1 (자유)   : mode='stable'  -> 깜빡임 억제(연속 N프레임 확인) + 사라짐 확인(M초) + 최소 게시 간격
+- F3 (자유)   : outbox=True    -> 서버/네트워크 오류 시 이미지·메타데이터를 outbox 에 저장하고 나중에 재전송
 
 비밀값은 코드에 두지 않는다. 환경변수로만 받는다 (README/NOTES 의 환경변수 표 참고).
 """
+import json
 import os
 import pathlib
 import time
@@ -63,7 +65,11 @@ class ChangeDetection:
         self._last_post_t = None
         self._last_event = None
 
-        self.outbox = False
+        # F3 outbox
+        self.outbox = outbox if outbox is not None else os.environ.get('EDGE_OUTBOX', '1') == '1'
+        self.outbox_dir = pathlib.Path(os.environ.get('EDGE_OUTBOX_DIR', pathlib.Path.cwd() / 'outbox'))
+        self.retry_seconds = _env_float('EDGE_RETRY_SECONDS', 5.0)
+        self._next_retry = 0.0
 
         # 측정용 이벤트 로그 (게시 건수, 시각)
         self.stats = {'frames': 0, 'events': 0, 'sent': 0, 'queued': 0, 'resent': 0, 'suppressed': 0}
@@ -81,7 +87,7 @@ class ChangeDetection:
             res.raise_for_status()
             self.token = res.json()['token']  # 토큰 저장 (값은 출력하지 않는다)
         print(f'[CD] host={self.HOST} mode={self.mode} target={target or "all"} '
-              f'on={self.on_frames}f off={self.off_seconds}s cooldown={self.cooldown}s')
+              f'on={self.on_frames}f off={self.off_seconds}s cooldown={self.cooldown}s outbox={self.outbox}')
 
     # ------------------------------------------------------------------ add
     def add(self, names, detected_current, save_dir, image, counts=None, confs=None, t=None, frame=0):
@@ -94,6 +100,9 @@ class ChangeDetection:
         self._frame = frame
         counts = counts or list(detected_current)
         confs = confs or [0.0] * len(detected_current)
+        if self.outbox:
+            self.flush_outbox(t)
+
         if self.mode == 'lecture':
             return self._add_lecture(names, detected_current, save_dir, image, counts, confs, t)
         return self._add_stable(names, detected_current, save_dir, image, counts, confs, t)
@@ -183,17 +192,70 @@ class ChangeDetection:
             'label': label, 'count': count, 'confidence': round(float(conf), 4), 'source': self.device_name,
         }
         self._last_post_t = t if t is not None else time.monotonic()
-        res = self._post(data, full_path)
-        print(res, data['title'])
-        self.stats['sent'] += 1
-        self._log(t, label, count, f'sent_{res.status_code}')
-        return res
+        if not self.outbox:  # 강의 코드와 같이 예외를 그대로 올린다
+            res = self._post(data, full_path)
+            print(res)
+            self.stats['sent'] += 1
+            self._log(t, label, count, f'sent_{res.status_code}')
+            return res
+        try:
+            res = self._post(data, full_path)
+            if res.status_code >= 500:
+                raise requests.HTTPError(f'server {res.status_code}')
+            print(res, data['title'])
+            if res.status_code == 201:
+                self.stats['sent'] += 1
+            self._log(t, label, count, f'sent_{res.status_code}')
+            return res
+        except (requests.ConnectionError, requests.Timeout, requests.HTTPError) as e:
+            self._enqueue(data, full_path)
+            print(f'[CD] 전송 실패 -> outbox 저장 ({type(e).__name__})')
+            self._log(t, label, count, 'queued')
+            return None
 
     def _post(self, data, image_path):
         headers = {'Authorization': 'JWT ' + self.token, 'Accept': 'application/json'}
         with open(image_path, 'rb') as f:
             return requests.post(self.HOST + '/api_root/Post/', data=data, files={'image': f},
                                  headers=headers, timeout=10)
+
+    # --------------------------------------------------------------- F3 outbox
+    def _enqueue(self, data, image_path):
+        self.outbox_dir.mkdir(parents=True, exist_ok=True)
+        item = self.outbox_dir / f'{time.time_ns()}.json'
+        item.write_text(json.dumps({'data': data, 'image': str(image_path)}, ensure_ascii=False))
+        self.stats['queued'] += 1
+
+    def pending(self):
+        return sorted(self.outbox_dir.glob('*.json')) if self.outbox_dir.exists() else []
+
+    def flush_outbox(self, t=None, force=False):
+        """outbox 에 쌓인 게시물을 오래된 순서로 재전송. 실패하면 retry_seconds 뒤 다시 시도."""
+        now = time.monotonic()
+        if not force and now < self._next_retry:
+            return 0
+        sent = 0
+        for item in self.pending():
+            job = json.loads(item.read_text())
+            try:
+                res = self._post(job['data'], job['image'])
+            except (requests.ConnectionError, requests.Timeout):
+                self._next_retry = now + self.retry_seconds
+                return sent
+            if res.status_code >= 500:
+                self._next_retry = now + self.retry_seconds
+                return sent
+            if res.status_code == 201:
+                sent += 1
+                self.stats['resent'] += 1
+                item.unlink()
+            else:  # 4xx: 다시 보내도 실패하므로 failed 로 옮긴다
+                failed = self.outbox_dir / 'failed'
+                failed.mkdir(exist_ok=True)
+                item.rename(failed / item.name)
+            self._log(t, job['data'].get('label', ''), job['data'].get('count', 0), f'resent_{res.status_code}')
+        self._next_retry = now + self.retry_seconds
+        return sent
 
     # ----------------------------------------------------------------- misc
     def _log(self, t, label, count, result):
@@ -202,10 +264,12 @@ class ChangeDetection:
                 f.write(f'{(t or 0):.2f},{getattr(self, "_frame", 0)},{label},{count},{result}\n')
 
     def close(self, duration=None):
+        if self.outbox and self.pending():
+            self.flush_outbox(force=True)
         s = self.stats
         line = (f'[CD] summary mode={self.mode} frames={s["frames"]} events={s["events"]} sent={s["sent"]} '
                 f'suppressed={s["suppressed"]} queued={s["queued"]} resent={s["resent"]} '
-                f'')
+                f'pending={len(self.pending()) if self.outbox else 0}')
         if duration:
             line += f' duration={duration:.1f}s posts_per_min={60 * (s["sent"] + s["resent"]) / duration:.1f}'
         print(line)
