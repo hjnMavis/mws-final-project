@@ -362,3 +362,50 @@ class BlogEditPageTests(TestCase):
 
     def test_js_test_page(self):
         self.assertEqual(self.client.get(reverse('js_test')).status_code, 200)
+
+
+class ReadOnlyAccountTests(TestCase):
+    """조회용(readonly 그룹) 계정은 쓰기 불가, 수정·삭제는 글쓴이/관리자만."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        from rest_framework.authtoken.models import Token
+        self.owner = User.objects.create_user('owner', password='pw-for-test-only')
+        self.other = User.objects.create_user('other', password='pw-for-test-only')
+        self.ro = User.objects.create_user('ro', password='pw-for-test-only')
+        self.ro.groups.add(Group.objects.get_or_create(name='readonly')[0])
+        self.post = Post.objects.create(author=self.owner, title='4091 권한 테스트', text='t')
+        self.tok = {u.username: Token.objects.create(user=u).key for u in (self.owner, self.other, self.ro)}
+
+    def _h(self, name):
+        return {'HTTP_AUTHORIZATION': 'JWT ' + self.tok[name]}
+
+    def test_readonly_can_read(self):
+        self.assertEqual(self.client.get('/api_root/Post/', **self._h('ro')).status_code, 200)
+        self.assertEqual(self.client.get('/api/images/', **self._h('ro')).status_code, 200)
+
+    def test_readonly_cannot_create(self):
+        r = self.client.post('/api_root/Post/', {'title': 'x', 'text': 'y'}, **self._h('ro'))
+        self.assertEqual(r.status_code, 403)
+
+    def test_readonly_cannot_delete(self):
+        r = self.client.delete(f'/api_root/Post/{self.post.pk}/', **self._h('ro'))
+        self.assertEqual(r.status_code, 403)
+        self.assertTrue(Post.objects.filter(pk=self.post.pk).exists())
+
+    def test_other_user_cannot_delete(self):
+        r = self.client.delete(f'/api_root/Post/{self.post.pk}/', **self._h('other'))
+        self.assertEqual(r.status_code, 403)
+
+    def test_owner_can_patch(self):
+        r = self.client.patch(f'/api_root/Post/{self.post.pk}/', {'title': '4091 수정'},
+                              content_type='application/json', **self._h('owner'))
+        self.assertEqual(r.status_code, 200)
+
+    def test_readonly_html_new_forbidden(self):
+        self.client.login(username='ro', password='pw-for-test-only')
+        self.assertEqual(self.client.get('/post/new/').status_code, 403)
+
+    def test_other_user_html_edit_forbidden(self):
+        self.client.login(username='other', password='pw-for-test-only')
+        self.assertEqual(self.client.get(f'/post/{self.post.pk}/edit/').status_code, 403)

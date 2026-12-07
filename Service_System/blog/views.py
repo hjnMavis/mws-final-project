@@ -5,6 +5,8 @@ from rest_framework import permissions, viewsets
 
 from .forms import PostForm
 from .models import Post
+from .permissions import CanWritePost, can_change_post, is_readonly_user
+from django.core.exceptions import PermissionDenied
 from .serializers import PostSerializer
 
 
@@ -22,6 +24,8 @@ def post_detail(request, pk):
 
 @login_required
 def post_new(request):
+    if is_readonly_user(request.user):
+        raise PermissionDenied('조회용 계정은 게시글을 작성할 수 없습니다.')
     if request.method == "POST":
         form = PostForm(request.POST, request.FILES)
         if form.is_valid():
@@ -38,6 +42,8 @@ def post_new(request):
 @login_required
 def post_edit(request, pk):
     post = get_object_or_404(Post, pk=pk)
+    if not can_change_post(request.user, post):
+        raise PermissionDenied('글쓴이 본인 또는 관리자만 수정할 수 있습니다.')
     if request.method == "POST":
         form = PostForm(request.POST, request.FILES, instance=post)
         if form.is_valid():
@@ -59,8 +65,8 @@ class blogImage(viewsets.ModelViewSet):
     """RESTful API: /api_root/Post/ (GET 목록 조회, POST 새 게시글 작성)"""
     queryset = Post.objects.all().order_by('-created_date')
     serializer_class = PostSerializer
-    # 조회는 누구나, 작성/수정/삭제는 토큰(또는 로그인) 인증 필요
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    # 조회는 누구나, 작성은 토큰 인증 필요(조회용 계정 제외), 수정/삭제는 글쓴이 또는 관리자
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, CanWritePost]
 
     def perform_create(self, serializer):
         if 'author' in serializer.validated_data:
