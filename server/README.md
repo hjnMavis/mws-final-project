@@ -1,117 +1,77 @@
-# 실습과제03 · Django 이미지 블로그 + REST API
+# Photo Blog Server (Django)
 
-**모바일/웹서비스프로젝트 · 황준하 (hjnMavis) · 2026-12-08 기준**
+**모바일/웹서비스 프로젝트 · 황준하 · Service System · 2026-12-08 기준**
 
-이미지를 올릴 수 있는 Django 블로그와, 새 게시글을 만드는 RESTful API(`/api_root/Post/`)를 구현한 과제입니다.
-예비 코드 [kiokahn/web_blog](https://github.com/kiokahn/web_blog) 위에서 강의 자료 「ch03 Django, 이미지 블로그와 REST API v1.5」의 전체 실습을 진행했습니다.
-
-| 제출 항목 | URL |
-|---|---|
-| GitHub | https://github.com/hjnMavis/mws-lab03-web-blog |
-| PythonAnywhere | https://hjnMavis.pythonanywhere.com (배포 예정) |
+이미지 블로그와 REST API 를 제공하는 Django 서버입니다.
+Edge(YOLOv5)가 검출 이미지를 올리고, Android 앱이 목록과 이미지를 받아 갑니다.
+실습과제03(이미지 블로그) 코드에서 출발해 ch05(모바일 포토 블로그)와 ch08(YOLO 침입자 감시), FinalTerm 의 이미지 목록·획득 API 를 더했습니다.
 
 <br>
 
-## 구현 내용
-
-### 이미지 블로그
-
-- **모델**: `Post.image = ImageField(upload_to='blog_image/%Y/%m/%d/', default='blog_image/default_error.png')`
-- **미디어 설정**: `MEDIA_URL = '/media/'`, `MEDIA_ROOT = BASE_DIR / 'media/'`, `mysite/urls.py` 에 static·media URL 패턴 추가
-- **화면**
-  - 목록(`/`), 상세(`/post/<pk>/`) 에 이미지 출력 (`.blog-image-list { object-fit: cover; }`)
-  - 새 글(`/post/new/`)·수정(`/post/<pk>/edit/`) 폼에서 이미지 업로드 (`enctype="multipart/form-data"`, `request.FILES`)
-  - 새 글·수정은 로그인 필요 (`/admin/` 로 로그인)
-- **관리자**: `/admin/` 에서 Post 등록·이미지 확인
-
-### REST API (Django REST framework)
-
-- **Serializer**: `PostSerializer` — `author, title, text, created_date, published_date, image`
-- **ViewSet**: `blogImage(ModelViewSet)` 을 `DefaultRouter` 에 `Post` 로 등록 → `/api_root/Post/`
-- **토큰 인증**: `rest_framework.authtoken` + `/api-token-auth/`
-  - 헤더는 강의 자료와 같은 `Authorization: JWT <토큰>` 형식 (`blog/authentication.py`)
-  - 조회(GET)는 누구나, 작성(POST)은 인증 필요
-  - `author` 를 보내지 않으면 토큰의 사용자가 작성자가 됨
-
-| 메서드 | 경로 | 설명 | 인증 |
-|---|---|---|---|
-| GET | `/api_root/` | API 루트 | 불필요 |
-| GET | `/api_root/Post/` | 게시글 목록 (JSON 배열) | 불필요 |
-| POST | `/api_root/Post/` | 새 게시글 작성 (multipart, 이미지 포함) | `JWT <토큰>` |
-| POST | `/api-token-auth/` | username/password → 토큰 발급 | 불필요 |
-
-<br>
-
-## 로컬 실행 방법
+## 실행
 
 ```bash
-git clone https://github.com/hjnMavis/mws-lab03-web-blog.git
-cd mws-lab03-web-blog
-python3 -m venv ./venv          # Python 3.10 ~ 3.13
-source ./venv/bin/activate      # Windows: .\venv\Scripts\activate
-pip install -r requirements.txt
-
+python3 -m venv .venv && source .venv/bin/activate      # Python 3.10 ~ 3.13
+pip install -r requirements-dev.txt                     # 운영은 requirements.txt 만
 python manage.py migrate
 python manage.py createsuperuser
-python manage.py drf_create_token <username>   # API 토큰 발급
-python manage.py runserver
+python manage.py drf_create_token <username>            # Edge·앱에서 쓸 보안키(토큰)
+python manage.py runserver 0.0.0.0:8000
 ```
 
-- 블로그: http://127.0.0.1:8000/
-- 관리자: http://127.0.0.1:8000/admin/
-- API 루트: http://127.0.0.1:8000/api_root/
-
-테스트:
+테스트와 커버리지:
 
 ```bash
-python manage.py test blog
+python manage.py test blog                              # 41개
+coverage run manage.py test blog && coverage report && coverage html   # htmlcov/index.html
+```
+
+실행 중인 서버를 네트워크 너머로 검증하는 엔진:
+
+```bash
+API_HOST=http://127.0.0.1:8000 API_USER=<user> API_PASSWORD=<pw> STUDENT_TAG=4091 python tools/api_test_engine.py -v
 ```
 
 <br>
 
-## API 사용 예시 (curl)
+## 환경변수 (값은 저장소에 두지 않음)
 
-토큰 발급:
-
-```bash
-curl -X POST -F "username=admin" -F "password=<비밀번호>" http://127.0.0.1:8000/api-token-auth/
-# {"token":"<토큰>"}
-```
-
-목록 조회:
-
-```bash
-curl -H 'Accept: application/json' http://127.0.0.1:8000/api_root/Post/
-```
-
-이미지를 포함한 새 게시글 작성:
-
-```bash
-curl -X POST -S \
-  -H "Authorization: JWT <토큰>" \
-  -H 'Accept: application/json' \
-  -F "title=제목2" \
-  -F "text=API 내용2" \
-  -F "created_date=2026-06-07T18:34:00+09:00" \
-  -F "published_date=2026-06-07T18:34:00+09:00" \
-  -F "image=@./figure.jpg;type=image/jpg" \
-  http://127.0.0.1:8000/api_root/Post/
-# HTTP 201, {"author":1,"title":"제목2", ..., "image":"http://127.0.0.1:8000/media/blog_image/..."}
-```
-
-`-F "author=1"` 처럼 작성자를 직접 지정할 수도 있습니다.
-Python 클라이언트 예시는 [`test_api.py`](test_api.py) 에 있습니다 (`pip install requests` 필요).
+| 이름 | 용도 | 기본값 |
+|---|---|---|
+| `DJANGO_SECRET_KEY` | 운영 SECRET_KEY | 개발용 임시 키 |
+| `DJANGO_DEBUG` | `False` 로 운영 모드 | `True` |
+| `DJANGO_ALLOWED_HOSTS` | 추가 호스트(콤마 구분, 예: 실기기 테스트용 PC IP) | 없음 |
+| `STUDENT_TAG` | 테스트 데이터 제목에 넣는 학번 뒤 4자리 | `4091` |
 
 <br>
 
-## PythonAnywhere 배포 메모
+## API
+
+| 메서드 | 경로 | 인증 | 설명 |
+|---|---|---|---|
+| POST | `/api-token-auth/` | 없음 | `username`, `password` → `{"token": "..."}` |
+| GET | `/api_root/Post/` | 없음 | 게시물 전체 (JSON 배열, ch05 앱 호환) |
+| POST | `/api_root/Post/` | 토큰 | 게시물 작성 (multipart, `image` 포함) |
+| GET·PUT·PATCH·DELETE | `/api_root/Post/<id>/` | 조회 없음, 변경 토큰 | 게시물 1건 |
+| GET | `/api/images/` | 토큰 | 이미지 목록 (페이지·필터) |
+| GET | `/api/images/<id>/` | 토큰 | 이미지 게시물 1건 |
+| GET | `/api/images/<id>/image/` | 토큰 | 이미지 파일 바이트 |
+| GET | `/api/images/stats/` | 토큰 | 객체별·날짜별 건수 |
+| GET | `/api/me/` | 토큰 | 토큰 확인 |
+
+토큰 헤더는 `Authorization: Token <key>`(ch05 앱)와 `Authorization: JWT <key>`(ch08 Edge) 둘 다 받습니다.
+자세한 파라미터와 응답 형식은 저장소 최상위 `NOTES.md` 의 API 절에 있습니다.
+
+<br>
+
+## PythonAnywhere 배포
 
 | 항목 | 값 |
 |---|---|
-| 소스 경로 | `/home/hjnMavis/mws-lab03-web-blog` |
-| WSGI | `mysite.wsgi` (`DJANGO_SETTINGS_MODULE=mysite.settings`) |
-| Static | URL `/static/` → `/home/hjnMavis/mws-lab03-web-blog/static` (`python manage.py collectstatic`) |
-| Media | URL `/media/` → `/home/hjnMavis/mws-lab03-web-blog/media` |
-| 환경변수 | `DJANGO_SECRET_KEY` (운영용 키), 선택: `DJANGO_DEBUG=False` |
+| 서비스 주소 | https://jun92.pythonanywhere.com |
+| WSGI | `mysite.wsgi` (`DJANGO_SETTINGS_MODULE=mysite.settings`), WSGI 파일 안에서 `os.environ['DJANGO_SECRET_KEY']` 등을 설정 |
+| Static | URL `/static/` → `<소스 경로>/static` (`python manage.py collectstatic`) |
+| Media | URL `/media/` → `<소스 경로>/media` |
 
-`ALLOWED_HOSTS` 에는 `127.0.0.1`, `localhost`, `.pythonanywhere.com` 이 들어 있습니다.
+`DJANGO_DEBUG=False` 이면 Django 가 `/media/` 를 직접 내주지 않습니다.
+그래서 Web 탭의 Static files 에 `/media/` 매핑이 꼭 있어야 이미지가 보입니다.

@@ -240,3 +240,4 @@ server/media/blog_image/20*/
 server/htmlcov/
 server/.coverage
 .env
+outbox/
