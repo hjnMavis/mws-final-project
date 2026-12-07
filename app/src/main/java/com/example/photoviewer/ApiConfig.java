@@ -18,7 +18,7 @@ public class ApiConfig {
     public static final String DEFAULT_TOKEN_PATH = "/api-token-auth/";
     // FinalTerm 신규 이미지 목록·획득 API (페이지네이션·필터, 인증 필요) - 기본값
     public static final String NEW_LIST_PATH = "/api/images/";
-    public static final String DEFAULT_LIST_PATH = CH05_LIST_PATH;
+    public static final String DEFAULT_LIST_PATH = NEW_LIST_PATH;
 
     private static final String PREFS = "photoblog_config";
     private static final String K_BASE_URL = "base_url";
@@ -38,7 +38,7 @@ public class ApiConfig {
 
     public String getBaseUrl() {
         String url = prefs.getString(K_BASE_URL, BuildConfig.DEFAULT_BASE_URL);
-        return trimSlash(url == null || url.isEmpty() ? LOCAL_URL : url);
+        return trimSlash(url == null || url.isEmpty() ? CLOUD_URL : url);
     }
 
     public String getToken() {
