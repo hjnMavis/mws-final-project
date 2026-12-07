@@ -69,6 +69,7 @@ class ChangeDetection:
         self.outbox = outbox if outbox is not None else os.environ.get('EDGE_OUTBOX', '1') == '1'
         self.outbox_dir = pathlib.Path(os.environ.get('EDGE_OUTBOX_DIR', pathlib.Path.cwd() / 'outbox'))
         self.retry_seconds = _env_float('EDGE_RETRY_SECONDS', 5.0)
+        self.close_wait = _env_float('EDGE_CLOSE_WAIT_SECONDS', 30.0)  # 종료 전 재전송을 기다리는 최대 시간
         self._next_retry = 0.0
 
         # 측정용 이벤트 로그 (게시 건수, 시각)
@@ -86,6 +87,9 @@ class ChangeDetection:
             }, timeout=10)
             res.raise_for_status()
             self.token = res.json()['token']  # 토큰 저장 (값은 출력하지 않는다)
+        if self.outbox and self.pending():  # 지난 실행에서 못 보낸 게시물부터 보낸다
+            print(f'[CD] outbox 에 남은 {len(self.pending())}건 재전송 시도')
+            self.flush_outbox(force=True)
         print(f'[CD] host={self.HOST} mode={self.mode} target={target or "all"} '
               f'on={self.on_frames}f off={self.off_seconds}s cooldown={self.cooldown}s outbox={self.outbox}')
 
@@ -264,8 +268,11 @@ class ChangeDetection:
                 f.write(f'{(t or 0):.2f},{getattr(self, "_frame", 0)},{label},{count},{result}\n')
 
     def close(self, duration=None):
-        if self.outbox and self.pending():
+        deadline = time.monotonic() + self.close_wait
+        while self.outbox and self.pending() and time.monotonic() < deadline:
             self.flush_outbox(force=True)
+            if self.pending():
+                time.sleep(min(self.retry_seconds, max(0.0, deadline - time.monotonic())))
         s = self.stats
         line = (f'[CD] summary mode={self.mode} frames={s["frames"]} events={s["events"]} sent={s["sent"]} '
                 f'suppressed={s["suppressed"]} queued={s["queued"]} resent={s["resent"]} '

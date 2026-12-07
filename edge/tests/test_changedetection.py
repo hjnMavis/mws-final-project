@@ -34,7 +34,8 @@ class Base(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         env = {'EDGE_API_TOKEN': 'test-token', 'EDGE_API_HOST': 'http://edge.test', 'STUDENT_TAG': '4091',
                'EDGE_OUTBOX_DIR': os.path.join(self.tmp.name, 'outbox'),
-               'EDGE_ON_FRAMES': '3', 'EDGE_OFF_SECONDS': '3', 'EDGE_COOLDOWN_SECONDS': '10'}
+               'EDGE_ON_FRAMES': '3', 'EDGE_OFF_SECONDS': '3', 'EDGE_COOLDOWN_SECONDS': '10',
+               'EDGE_CLOSE_WAIT_SECONDS': '0'}
         p = mock.patch.dict(os.environ, env)
         p.start()
         self.addCleanup(p.stop)
@@ -150,6 +151,17 @@ class OutboxTests(Base):
         self.assertEqual(len(self.posts), 3)
         self.assertEqual(cd.pending(), [])
         self.assertEqual(cd.stats['resent'], 3)
+
+    def test_leftover_outbox_sent_on_next_start(self):
+        cd = ChangeDetection(NAMES, mode='lecture', target_class='person', outbox=True)
+        self.server_up = False
+        self.run_seq(cd, [1, 0, 1])
+        cd.close()  # 서버가 계속 꺼져 있으면 디스크에 남긴 채 종료
+        self.assertEqual(len(cd.pending()), 2)
+        self.server_up = True
+        cd2 = ChangeDetection(NAMES, mode='lecture', target_class='person', outbox=True)
+        self.assertEqual(cd2.pending(), [])
+        self.assertEqual(len(self.posts), 2)
 
     def test_client_error_moves_to_failed(self):
         cd = ChangeDetection(NAMES, mode='lecture', target_class='person', outbox=True)
