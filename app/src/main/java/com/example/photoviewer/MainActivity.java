@@ -1,0 +1,215 @@
+package com.example.photoviewer;
+
+import android.content.Intent;
+import android.os.AsyncTask;
+import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.View;
+import android.widget.Button;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SearchView;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * 강의 자료 ch05 MainActivity.
+ *  - [동기화] onClickDownload : CloadImage(AsyncTask) 로 REST API 목록 + 이미지 다운로드 -> RecyclerView
+ *  - [새로운 이미지 게시] onClickUpload : 게시물 작성 화면(UploadActivity) -> PutPost 로 multipart 업로드
+ */
+public class MainActivity extends AppCompatActivity {
+
+    TextView textView;
+    RecyclerView recyclerView;
+    SwipeRefreshLayout swipeRefresh;
+    ImageAdapter adapter;
+    ApiConfig config;
+    String currentQuery = "";
+
+    CloadImage taskDownload;
+
+    // 게시물 작성 화면에서 업로드가 끝나면 목록을 다시 동기화한다
+    private final ActivityResultLauncher<Intent> uploadLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    startDownload();
+                }
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        config = new ApiConfig(this);
+        textView = findViewById(R.id.textView);
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        swipeRefresh = findViewById(R.id.swipeRefresh);
+        swipeRefresh.setOnRefreshListener(this::startDownload); // 당겨서 새로고침
+
+        updateServerInfo();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateServerInfo();
+    }
+
+    private void updateServerInfo() {
+        TextView serverView = findViewById(R.id.textServer);
+        String auth = config.hasToken() ? "토큰 인증 (" + config.getAuthScheme() + ")" : "토큰 없음";
+        serverView.setText("서버: " + config.getBaseUrl() + "  ·  " + auth);
+    }
+
+    public void onClickDownload(View v) {
+        startDownload();
+        Toast.makeText(getApplicationContext(), "Download", Toast.LENGTH_SHORT).show();
+    }
+
+    private void startDownload() {
+        if (taskDownload != null && taskDownload.getStatus() == AsyncTask.Status.RUNNING) {
+            taskDownload.cancel(true);
+        }
+        taskDownload = new CloadImage();
+        taskDownload.execute(config.listUrl());
+    }
+
+    public void onClickUpload(View v) {
+        if (!config.hasToken()) {
+            Toast.makeText(this, "업로드하려면 설정에서 로그인(토큰 발급)이 필요합니다", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
+        uploadLauncher.launch(new Intent(this, UploadActivity.class));
+    }
+
+    // ---------------------------------------------------------------- 메뉴: 검색, 설정
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.menu_main, menu);
+        SearchView searchView = (SearchView) menu.findItem(R.id.action_search).getActionView();
+        searchView.setQueryHint("제목·본문 검색");
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String query) {
+                applyFilter(query);
+                return true;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String newText) {
+                applyFilter(newText);
+                return true;
+            }
+        });
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_settings) {
+            startActivity(new Intent(this, SettingsActivity.class));
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    private void applyFilter(String query) {
+        currentQuery = query == null ? "" : query;
+        if (adapter == null) return;
+        int shown = adapter.filter(currentQuery);
+        if (!currentQuery.trim().isEmpty()) {
+            textView.setText("검색 \"" + currentQuery.trim() + "\" : " + shown + "건");
+        } else {
+            textView.setText("이미지 로드 성공! (게시물 " + shown + "건)");
+        }
+    }
+
+    private void openDetail(Post post) {
+        Intent intent = new Intent(this, PostDetailActivity.class);
+        intent.putExtra(PostDetailActivity.EXTRA_TITLE, post.title);
+        intent.putExtra(PostDetailActivity.EXTRA_TEXT, post.text);
+        intent.putExtra(PostDetailActivity.EXTRA_AUTHOR, post.author);
+        intent.putExtra(PostDetailActivity.EXTRA_CREATED, post.createdDate);
+        intent.putExtra(PostDetailActivity.EXTRA_PUBLISHED, post.publishedDate);
+        intent.putExtra(PostDetailActivity.EXTRA_IMAGE_URL, post.imageUrl);
+        startActivity(intent);
+    }
+
+    // ---------------------------------------------------------------- 다운로드 (강의 자료 21~23p)
+    private class CloadImage extends AsyncTask<String, Integer, List<Post>> {
+        private String error;
+
+        @Override
+        protected void onPreExecute() {
+            swipeRefresh.setRefreshing(true);
+            textView.setText("동기화 중...");
+        }
+
+        @Override
+        protected List<Post> doInBackground(String... urls) {
+            List<Post> postList = new ArrayList<>();
+            ApiClient api = new ApiClient(config);
+            try {
+                postList = api.fetchPosts(); // GET /api_root/Post/ -> JSON Array
+                // 최신 게시물이 위로 오도록 정렬
+                Collections.sort(postList, (a, b) -> b.sortKey().compareTo(a.sortKey()));
+                // 배열 내 모든 이미지 다운로드
+                for (int i = 0; i < postList.size(); i++) {
+                    if (isCancelled()) break;
+                    Post post = postList.get(i);
+                    if (!post.imageUrl.isEmpty()) {
+                        try {
+                            post.bitmap = api.downloadBitmap(post.imageUrl, 1080);
+                        } catch (Exception e) {
+                            e.printStackTrace(); // 이미지 1개 실패는 목록 전체 실패로 보지 않는다
+                        }
+                    }
+                    publishProgress(i + 1, postList.size());
+                }
+            } catch (ApiClient.ApiException e) {
+                error = e.code == 401 || e.code == 403
+                        ? "인증 실패 (" + e.code + "): 설정에서 토큰을 확인하세요"
+                        : "서버 오류: " + e.getMessage();
+            } catch (Exception e) {
+                e.printStackTrace();
+                error = "연결 실패: " + e.getClass().getSimpleName() + " " + e.getMessage();
+            }
+            return postList;
+        }
+
+        @Override
+        protected void onProgressUpdate(Integer... values) {
+            textView.setText("이미지 다운로드 중... " + values[0] + " / " + values[1]);
+        }
+
+        @Override
+        protected void onPostExecute(List<Post> posts) {
+            swipeRefresh.setRefreshing(false);
+            if (error != null) {
+                textView.setText(error);
+                return;
+            }
+            adapter = new ImageAdapter(posts);
+            adapter.setOnItemClickListener(MainActivity.this::openDetail);
+            recyclerView.setAdapter(adapter);
+            if (posts.isEmpty()) {
+                textView.setText("불러올 이미지가 없습니다.");
+            } else {
+                applyFilter(currentQuery);
+            }
+        }
+    }
+}
