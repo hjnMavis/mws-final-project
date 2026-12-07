@@ -64,6 +64,15 @@ public class ImageAdapter extends RecyclerView.Adapter<ImageAdapter.ImageViewHol
         if (!post.author.isEmpty()) meta += "  ·  작성자 " + post.author;
         if (post.publishedDate.isEmpty()) meta += "  ·  미게시";
         holder.metaView.setText(meta);
+        if (!post.label.isEmpty()) {
+            String chip = post.label + (post.count > 1 ? " x" + post.count : "");
+            if (post.confidence >= 0) chip += String.format(java.util.Locale.US, "  %.0f%%", post.confidence * 100);
+            holder.labelView.setText(chip);
+            holder.labelView.setVisibility(View.VISIBLE);
+        } else {
+            holder.labelView.setVisibility(View.GONE);
+        }
+        holder.newView.setVisibility(post.isNew ? View.VISIBLE : View.GONE);
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) listener.onItemClick(post);
         });
@@ -79,6 +88,8 @@ public class ImageAdapter extends RecyclerView.Adapter<ImageAdapter.ImageViewHol
         TextView titleView;
         TextView textView;
         TextView metaView;
+        TextView labelView;
+        TextView newView;
 
         public ImageViewHolder(View itemView) {
             super(itemView);
@@ -86,6 +97,8 @@ public class ImageAdapter extends RecyclerView.Adapter<ImageAdapter.ImageViewHol
             titleView = itemView.findViewById(R.id.textTitle);
             textView = itemView.findViewById(R.id.textBody);
             metaView = itemView.findViewById(R.id.textMeta);
+            labelView = itemView.findViewById(R.id.textLabel);
+            newView = itemView.findViewById(R.id.textNew);
         }
     }
 }

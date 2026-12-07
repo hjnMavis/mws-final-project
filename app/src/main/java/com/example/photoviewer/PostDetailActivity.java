@@ -22,6 +22,7 @@ public class PostDetailActivity extends AppCompatActivity {
     public static final String EXTRA_CREATED = "created";
     public static final String EXTRA_PUBLISHED = "published";
     public static final String EXTRA_IMAGE_URL = "image_url";
+    public static final String EXTRA_DETECTION = "detection";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -45,6 +46,8 @@ public class PostDetailActivity extends AppCompatActivity {
         if (author != null && !author.isEmpty()) meta.append("작성자: ").append(author).append('\n');
         meta.append("작성일: ").append(Post.shortDate(created)).append('\n');
         meta.append("게시일: ").append(published == null || published.isEmpty() ? "미게시" : Post.shortDate(published)).append('\n');
+        String detection = getIntent().getStringExtra(EXTRA_DETECTION);
+        if (detection != null && !detection.isEmpty()) meta.append(detection).append('\n');
         meta.append("이미지: ").append(imageUrl);
         ((TextView) findViewById(R.id.detailMeta)).setText(meta.toString());
 

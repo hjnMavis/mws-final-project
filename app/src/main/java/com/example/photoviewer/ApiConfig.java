@@ -10,12 +10,14 @@ import android.content.SharedPreferences;
  */
 public class ApiConfig {
     public static final String LOCAL_URL = "http://10.0.2.2:8000";
-    public static final String CLOUD_URL = "https://hjnMavis.pythonanywhere.com";
+    public static final String CLOUD_URL = "https://jun92.pythonanywhere.com";
 
     // 강의 자료 ch05 의 REST API 경로 (서버 API 가 바뀌면 설정 화면에서 수정 가능)
     public static final String DEFAULT_LIST_PATH = "/api_root/Post/";
     public static final String DEFAULT_CREATE_PATH = "/api_root/Post/";
     public static final String DEFAULT_TOKEN_PATH = "/api-token-auth/";
+    // FinalTerm 신규 이미지 목록·획득 API (페이지네이션, 인증 필요)
+    public static final String NEW_LIST_PATH = "/api/images/";
 
     private static final String PREFS = "photoblog_config";
     private static final String K_BASE_URL = "base_url";
@@ -25,6 +27,7 @@ public class ApiConfig {
     private static final String K_CREATE_PATH = "create_path";
     private static final String K_TOKEN_PATH = "token_path";
     private static final String K_USERNAME = "username";
+    private static final String K_LAST_SEEN = "last_seen_id";
 
     private final SharedPreferences prefs;
 
@@ -50,6 +53,10 @@ public class ApiConfig {
     public String getCreatePath() { return prefs.getString(K_CREATE_PATH, DEFAULT_CREATE_PATH); }
     public String getTokenPath() { return prefs.getString(K_TOKEN_PATH, DEFAULT_TOKEN_PATH); }
     public String getUsername() { return prefs.getString(K_USERNAME, ""); }
+
+    /** 새 게시물 표시(NEW)를 위한 마지막으로 확인한 게시물 id. 서버별로 따로 저장한다 */
+    public int getLastSeenId() { return prefs.getInt(K_LAST_SEEN + "@" + getBaseUrl(), -1); }
+    public void setLastSeenId(int id) { prefs.edit().putInt(K_LAST_SEEN + "@" + getBaseUrl(), id).apply(); }
 
     public String listUrl() { return getBaseUrl() + ensureSlash(getListPath()); }
     public String createUrl() { return getBaseUrl() + ensureSlash(getCreatePath()); }

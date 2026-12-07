@@ -111,6 +111,30 @@
             style="@style/SectionLabel"
             android:text="REST API 경로" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnApiCh05"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="ch05 목록 API" />
+
+            <Button
+                android:id="@+id/btnApiNew"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="신규 이미지 API" />
+        </LinearLayout>
+
         <EditText
             android:id="@+id/editListPath"
             android:layout_width="match_parent"

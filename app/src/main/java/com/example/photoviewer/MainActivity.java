@@ -144,13 +144,26 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra(PostDetailActivity.EXTRA_AUTHOR, post.author);
         intent.putExtra(PostDetailActivity.EXTRA_CREATED, post.createdDate);
         intent.putExtra(PostDetailActivity.EXTRA_PUBLISHED, post.publishedDate);
-        intent.putExtra(PostDetailActivity.EXTRA_IMAGE_URL, post.imageUrl);
+        // 신규 API 는 인증된 이미지 획득 주소(/api/images/<id>/image/)를 우선 사용
+        intent.putExtra(PostDetailActivity.EXTRA_IMAGE_URL,
+                post.imageFileUrl.isEmpty() ? post.imageUrl : post.imageFileUrl);
+        intent.putExtra(PostDetailActivity.EXTRA_DETECTION, detectionText(post));
         startActivity(intent);
+    }
+
+    private static String detectionText(Post post) {
+        if (post.label.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("검출 객체: ").append(post.label);
+        if (post.count > 0) sb.append(" (").append(post.count).append("개)");
+        if (post.confidence >= 0) sb.append(String.format(java.util.Locale.US, ", 신뢰도 %.0f%%", post.confidence * 100));
+        if (!post.source.isEmpty()) sb.append("\n카메라: ").append(post.source);
+        return sb.toString();
     }
 
     // ---------------------------------------------------------------- 다운로드 (강의 자료 21~23p)
     private class CloadImage extends AsyncTask<String, Integer, List<Post>> {
         private String error;
+        private int newCount = 0;
 
         @Override
         protected void onPreExecute() {
@@ -166,6 +179,18 @@ public class MainActivity extends AppCompatActivity {
                 postList = api.fetchPosts(); // GET /api_root/Post/ -> JSON Array
                 // 최신 게시물이 위로 오도록 정렬
                 Collections.sort(postList, (a, b) -> b.sortKey().compareTo(a.sortKey()));
+                // 마지막 동기화 이후 올라온 게시물에 NEW 표시 (id 가 있는 API 에서만)
+                int lastSeen = config.getLastSeenId();
+                int maxId = lastSeen;
+                newCount = 0;
+                for (Post p : postList) {
+                    if (lastSeen >= 0 && p.id > lastSeen) {
+                        p.isNew = true;
+                        newCount++;
+                    }
+                    maxId = Math.max(maxId, p.id);
+                }
+                if (maxId >= 0) config.setLastSeenId(maxId);
                 // 배열 내 모든 이미지 다운로드
                 for (int i = 0; i < postList.size(); i++) {
                     if (isCancelled()) break;
@@ -209,6 +234,9 @@ public class MainActivity extends AppCompatActivity {
                 textView.setText("불러올 이미지가 없습니다.");
             } else {
                 applyFilter(currentQuery);
+                if (newCount > 0) {
+                    textView.append("  ·  새 게시물 " + newCount + "건");
+                }
             }
         }
     }

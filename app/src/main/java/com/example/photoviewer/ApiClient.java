@@ -28,6 +28,7 @@ import java.util.Map;
  */
 public class ApiClient {
     private static final int TIMEOUT_MS = 10000;
+    private static final int MAX_PAGES = 20;
     private final ApiConfig config;
 
     public ApiClient(ApiConfig config) {
@@ -43,26 +44,39 @@ public class ApiClient {
     }
 
     // ---------------------------------------------------------------- 목록
+    /**
+     * 목록 조회. ch05 API(/api_root/Post/)는 JSON 배열 한 번에,
+     * 신규 API(/api/images/)는 {"count", "next", "results"} 페이지를 next 가 없을 때까지 따라간다.
+     */
     public List<Post> fetchPosts() throws IOException, JSONException {
-        HttpURLConnection conn = open(config.listUrl(), "GET");
-        conn.setRequestProperty("Accept", "application/json");
-        int code = conn.getResponseCode();
-        String body = readBody(conn, code);
-        if (code != HttpURLConnection.HTTP_OK) {
-            throw new ApiException(code, "HTTP " + code + " " + shorten(body));
-        }
-        JSONArray aryJson;
-        String trimmed = body.trim();
-        if (trimmed.startsWith("[")) {
-            aryJson = new JSONArray(trimmed);
-        } else {
-            JSONObject obj = new JSONObject(trimmed);
-            aryJson = obj.optJSONArray("results");
-            if (aryJson == null) aryJson = new JSONArray();
-        }
         List<Post> posts = new ArrayList<>();
-        for (int i = 0; i < aryJson.length(); i++) {
-            posts.add(Post.fromJson(aryJson.getJSONObject(i), config));
+        String url = config.listUrl();
+        int pages = 0;
+        while (url != null && pages < MAX_PAGES) {
+            pages++;
+            HttpURLConnection conn = open(url, "GET");
+            conn.setRequestProperty("Accept", "application/json");
+            int code = conn.getResponseCode();
+            String body = readBody(conn, code);
+            conn.disconnect();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new ApiException(code, "HTTP " + code + " " + shorten(body));
+            }
+            JSONArray aryJson;
+            String trimmed = body.trim();
+            url = null;
+            if (trimmed.startsWith("[")) {
+                aryJson = new JSONArray(trimmed);
+            } else {
+                JSONObject obj = new JSONObject(trimmed);
+                aryJson = obj.optJSONArray("results");
+                if (aryJson == null) aryJson = new JSONArray();
+                if (!obj.isNull("next")) url = config.resolve(obj.optString("next", ""));
+                if (url != null && url.isEmpty()) url = null;
+            }
+            for (int i = 0; i < aryJson.length(); i++) {
+                posts.add(Post.fromJson(aryJson.getJSONObject(i), config));
+            }
         }
         return posts;
     }
@@ -163,14 +177,36 @@ public class ApiClient {
     }
 
     // ---------------------------------------------------------------- 공통
+    /** 같은 서버(호스트) 주소인지. PythonAnywhere 처럼 프록시 뒤에서 http 로 돌아오는 주소는 https 로 맞춘다 */
+    private String normalize(String url) {
+        try {
+            URL u = new URL(url), base = new URL(config.getBaseUrl());
+            if (u.getHost().equalsIgnoreCase(base.getHost()) && !u.getProtocol().equals(base.getProtocol())
+                    && base.getProtocol().equals("https")) {
+                return "https" + url.substring(u.getProtocol().length());
+            }
+        } catch (IOException ignored) {
+        }
+        return url;
+    }
+
+    private boolean sameServer(String url) {
+        try {
+            return new URL(url).getHost().equalsIgnoreCase(new URL(config.getBaseUrl()).getHost());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private HttpURLConnection open(String url, String method) throws IOException {
+        url = normalize(url);
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod(method);
         conn.setConnectTimeout(TIMEOUT_MS);
         conn.setReadTimeout(TIMEOUT_MS);
         String auth = config.authHeader();
         // 이미지(media) 요청에는 같은 서버일 때만 인증 헤더를 붙인다
-        if (auth != null && url.startsWith(config.getBaseUrl())) {
+        if (auth != null && sameServer(url)) {
             conn.setRequestProperty("Authorization", auth);
         }
         return conn;

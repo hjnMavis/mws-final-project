@@ -53,6 +53,8 @@ public class SettingsActivity extends AppCompatActivity {
 
         findViewById(R.id.btnLocal).setOnClickListener(v -> editBaseUrl.setText(ApiConfig.LOCAL_URL));
         findViewById(R.id.btnCloud).setOnClickListener(v -> editBaseUrl.setText(ApiConfig.CLOUD_URL));
+        findViewById(R.id.btnApiCh05).setOnClickListener(v -> editListPath.setText(ApiConfig.DEFAULT_LIST_PATH));
+        findViewById(R.id.btnApiNew).setOnClickListener(v -> editListPath.setText(ApiConfig.NEW_LIST_PATH));
         findViewById(R.id.btnSave).setOnClickListener(v -> {
             saveValues();
             Toast.makeText(this, "설정을 저장했습니다", Toast.LENGTH_SHORT).show();

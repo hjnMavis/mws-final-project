@@ -13,6 +13,15 @@ public class Post {
     public String createdDate = "";
     public String publishedDate = "";
     public String imageUrl = "";
+    /** 신규 API(/api/images/)의 인증 이미지 획득 주소 (/api/images/<id>/image/) */
+    public String imageFileUrl = "";
+    // Edge(YOLO) 가 보내는 검출 정보 (신규 서버 필드, 없으면 빈 값)
+    public String label = "";
+    public int count = 0;
+    public double confidence = -1;
+    public String source = "";
+    /** 마지막으로 확인한 게시물 이후 새로 올라온 게시물인지 */
+    public boolean isNew = false;
     public Bitmap bitmap;
 
     public static Post fromJson(JSONObject o, ApiConfig config) {
@@ -29,6 +38,11 @@ public class Post {
         p.createdDate = optStr(o, "created_date");
         p.publishedDate = optStr(o, "published_date");
         p.imageUrl = config.resolve(optStr(o, "image"));
+        p.imageFileUrl = config.resolve(optStr(o, "image_file_url"));
+        p.label = optStr(o, "label");
+        p.count = o.optInt("count", 0);
+        p.confidence = o.isNull("confidence") ? -1 : o.optDouble("confidence", -1);
+        p.source = optStr(o, "source");
         return p;
     }
 
@@ -52,6 +66,6 @@ public class Post {
         if (query == null || query.trim().isEmpty()) return true;
         String q = query.trim().toLowerCase();
         return title.toLowerCase().contains(q) || text.toLowerCase().contains(q)
-                || author.toLowerCase().contains(q);
+                || author.toLowerCase().contains(q) || label.toLowerCase().contains(q);
     }
 }
