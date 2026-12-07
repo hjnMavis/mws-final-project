@@ -215,7 +215,8 @@ public class MainActivity extends AppCompatActivity {
                 // 최신 게시물이 위로 오도록 정렬
                 Collections.sort(postList, (a, b) -> b.sortKey().compareTo(a.sortKey()));
                 // 마지막 동기화 이후 올라온 게시물에 NEW 표시 (id 가 있는 API 에서만)
-                int lastSeen = config.getLastSeenId();
+                // (필터 적용 중에는 일부만 받으므로 NEW 기준 id 를 바꾸지 않는다)
+                int lastSeen = filterQuery.isEmpty() ? config.getLastSeenId() : -1;
                 int maxId = lastSeen;
                 newCount = 0;
                 for (Post p : postList) {
@@ -225,7 +226,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                     maxId = Math.max(maxId, p.id);
                 }
-                if (maxId >= 0) config.setLastSeenId(maxId);
+                if (maxId >= 0 && filterQuery.isEmpty()) config.setLastSeenId(maxId);
                 // 배열 내 모든 이미지 다운로드
                 for (int i = 0; i < postList.size(); i++) {
                     if (isCancelled()) break;
